@@ -1,6 +1,6 @@
 # OnePlus 7 Pro (`guacamole`) — Device Research & Gates 0–1 Findings
 
-Status: **Gates 0–1 complete (stock-identical module build verified on-device) — Gate 2 AWDL patch port in progress.**
+Status: **Gates 0–2 complete — vdevless concurrent AWDL (patch `0007`) validated on-device (T1–T5) — Gate 3 (`owly` end-to-end) next.**
 
 | | |
 |---|---|
@@ -95,9 +95,57 @@ svc wifi enable                        # re-associates, DHCP lease, traffic flow
 
 Rollback (`rmmod wlan && insmod /vendor/lib/modules/qca_cld3_wlan.ko`) is clean and WiFi comes back on the stock module. The rebuilt module drives the WCN3998 as a daily driver — Gate 1's criterion (loads from `/data/local/tmp` with the driver fully functional) is met with margin.
 
+## Gate 2 — concurrent AWDL port (vdevless): PASSED (on-device, 2026-12-09)
+
+Patch: [`patches/0007-qcacld-3.0-guacamole-concurrent-awdl.patch`](../../patches/0007-qcacld-3.0-guacamole-concurrent-awdl.patch) — applies at `drivers/staging/qcacld-3.0/` of the `9f007fac27dc` tree · full design & load-test log: [`guacamole-gate2-design.md`](guacamole-gate2-design.md)
+
+### Why 0001 + 0002 could not be reused as-is
+
+- guacamole's `qca_cld3_wlan.ko` is the **legacy OL / HTT-LL datapath** (`CONFIG_LL_DP_SUPPORT` + `CONFIG_MCL`; the qca-wifi-host-cmn `dp/wifi3.0` Lithium code is not compiled) — patch **0002 has no target on this chipset** (no `dp_mon_filter_*` / `dp_pdev_set_advance_monitor_filter`).
+- `CONFIG_WLAN_FEATURE_PKT_CAPTURE` is off and the QCA6290+ monitor helpers (`hdd_enable_monitor_mode` & co.) are no-op stubs in this qcacld vintage, so the 0001 monitor lifecycle was rebuilt on 4.14 stock APIs (`hdd_open_adapter()` + `wlan_mon_drv_ops` swap-in, `hdd_start_adapter()`).
+
+### Architecture (0007) — vdevless by design
+
+- **awdlndi0** — NDI vdev created at `awdl_enable=1`: self-peer + WMI mgmt-TX for raw AWDL Action/QoS Data TX; carries the `WMI_VDEV_ADD_MAC_ADDR_TO_RX_FILTER_CMDID` p2p MAC RX filter for hardware 802.11 ACKs.
+- **awdlmon0** — **no FW monitor vdev, no SME monitor session**: a plain AF_PACKET capture/TX netdev (`ieee802.11/radiotap`). `ip link set awdlmon0 up` is a pure netdev-state operation.
+- **RX**: p2p MAC RX filter → WMI mgmt-rx event → `wma_awdl_mon_rx_fwd()` radiotap synthesis → awdlmon0 (channel-gated, `rx_fwd` counter).
+- **TX**: `hdd_awdl_mon_xmit` → `wma_awdl_bridge_xmit` → NDI self-peer WMI mgmt-TX (A-MSDU aggregation, HW-ACK via the same RX filter).
+- v7 defaults: `awdl_open_bits=0 awdl_arm_at_enable=1 awdl_mon_ring=0 awdl_mon_vdev=0` — a bare `insmod` is the full configuration.
+
+### The load-test finding that shaped it: the FW monitor vdev kills the firmware
+
+Bisected empirically across v3–v6 and T1–T4 (full matrix in the design log):
+
+| Configuration | Result |
+|---|---|
+| HTT rx-ring monitor flags armed at load (v3) | FW crash ~2 s after monitor bring-up |
+| FW monitor vdev, ring off (v5/v6) | FW crash every **~200–270 delivered frames** |
+| **No monitor vdev — RX filter path only (T1–T4)** | **243 + 286 frames sustained, zero crashes** (incl. MCC: STA 2437 + AWDL 5220) |
+
+The monitor vdev's OTHER_BSS mgmt-rx capture was both the crash driver and the 14–40 fps delivery volume. The p2p MAC RX filter delivers ambient AWDL traffic crash-free at sustained volume (~0.3–1 fps idle, ~12 fps bursts with an active share-sheet peer), so v7 drops the monitor vdev entirely. The v6 monitor-vdev path remains available for diagnosis (`insmod … awdl_mon_vdev=1 awdl_open_bits=3`).
+
+### T5 — v7 on-device validation: PASS
+
+- v7 defaults confirmed after bare `insmod`; `awdl_enable=1` arms bridge + RX filter vdev-free; **vdevless ifup** (state UP, `link/ieee802.11/radiotap`, queue woke) with **zero** monitor-vdev starts
+- **tcpdump captures on the UP awdlmon0** (34 packets, proper radiotap: 5220 MHz, 11a, dBm signal/noise) — the `owly` prerequisite
+- Mid-dwell ifdown keeps RX armed (bridge lifecycle belongs to `awdl_enable`); live `awdl_freq` re-arm (2437→5220) works; disable / rmmod / rollback all crash-free, 48/48 STA pings
+
+### Runtime recipe (root; `/data/local/tmp` only)
+
+```sh
+svc wifi disable && rmmod wlan
+insmod /data/local/tmp/wlan.ko                     # v7 defaults: vdevless
+svc wifi enable                                    # STA re-associates (~30–40 s)
+echo 5220 > /sys/module/wlan/parameters/awdl_freq  # peer channel (ch 44; MCC with the STA is proven)
+echo 1 > /sys/module/wlan/parameters/awdl_enable   # awdlndi0 + awdlmon0, arms TX bridge + RX filter
+ip link set awdlmon0 up                            # plain capture/TX handle — no FW vdev
+tcpdump -i awdlmon0                                # radiotap capture
+echo 0 > /sys/module/wlan/parameters/awdl_enable   # teardown (awdlmon0 may be UP)
+```
+
 ## Plan
 
 - [x] Gate 0 — stock feasibility probes (this document, `scripts/probe_guacamole_*.py`)
 - [x] Gate 1 — stock-identical `qca_cld3_wlan.ko` built at `9f007fac27dc` and verified on-device (above; `scripts/build/build_guacamole_gate1.sh`, receipt `stock-artifacts/guacamole/stock_ko_abi.json`)
-- [ ] Gate 2 — port patch set `0001` + `0002` to the 4.14 qcacld-3.0 tree
+- [x] Gate 2 — concurrent AWDL ported as **vdevless** patch [`0007`](../../patches/0007-qcacld-3.0-guacamole-concurrent-awdl.patch) (0002's Lithium datapath doesn't exist on this chipset; see above) — T1–T5 pass on-device
 - [ ] Gate 3 — end-to-end `owly` on `awdlmon0` against iPhone/iPad

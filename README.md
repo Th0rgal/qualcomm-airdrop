@@ -15,7 +15,7 @@
 | Device | SoC / Wi-Fi Chip | OS / Kernel | Status | Notes |
 |---|---|---|---|---|
 | **Motorola Razr 60 Ultra** (`leap_geuw`) | SM8750 / WCN7851 (`peach_v2`) | Android 15 (`6.6.46`) | ✅ Working | [Prebuilt v1.0.0 release](../../releases) |
-| **OnePlus 7 Pro** (`guacamole`) | SM8150 / WCN3998 (`genoa`) | LineageOS 24 / Android 17 (`4.14.357`) | 🧪 In progress | [Gates 0–1: stock-identical build verified on-device](docs/devices/guacamole.md) — first 4.14-kernel port |
+| **OnePlus 7 Pro** (`guacamole`) | SM8150 / WCN3998 (`genoa`) | LineageOS 24 / Android 17 (`4.14.357`) | 🧪 In progress | [Gates 0–2: vdevless concurrent AWDL validated on-device](docs/devices/guacamole.md) — first 4.14-kernel port |
 | *Your Qualcomm phone* | *WCN6855 / WCN7850 / WCN7851 (`qcacld-3.0`)* | *Android 13–16* | 🧪 Untested | **Run Gate 0 below & PR your device!** |
 
 ### 2-Minute Gate 0 Quickstart (Firmware Feasibility Check)
@@ -56,6 +56,7 @@ Inspect the kernel diffs directly:
 - [`patches/0001-qcacld-3.0-sm8750-concurrent-awdl.patch`](patches/0001-qcacld-3.0-sm8750-concurrent-awdl.patch) — concurrent NDI + monitor vdevs, raw `00:17:f2` Action + `0x0088` QoS Data TX bypass, `WMI_VDEV_ADD_MAC_ADDR_TO_RX_FILTER_CMDID` HW ACK filter, MAC-slot lifecycle & `awdl_*` sysfs tunables.
 - [`patches/0002-qca-wifi-host-cmn-peach-awdl-mon-coexist.patch`](patches/0002-qca-wifi-host-cmn-peach-awdl-mon-coexist.patch) — monitor-mode coexistence on `peach` while preserving `wlan0` STA RXDMA offsets.
 - [`patches/0003`–`0006`](patches/) — `omdrop-owl` static musl build, Android FUSE `renameat2` fallback, `owly standalone` (no D-Bus/`nl80211`), QoS Data framing, and Android IPv6 policy routing.
+- [`patches/0007-qcacld-3.0-guacamole-concurrent-awdl.patch`](patches/0007-qcacld-3.0-guacamole-concurrent-awdl.patch) — OnePlus 7 Pro / WCN3998 (4.14 **LL datapath**): **vdevless** `awdlmon0` — no FW monitor vdev (its OTHER_BSS mgmt-rx flood exhausts the firmware every ~200–270 frames); RX via the p2p MAC RX filter → WMI mgmt-rx → radiotap, TX via the NDI mgmt-TX bridge.
 
 ---
 

@@ -1,0 +1,26 @@
+OnePlus 7 Pro (GM1911, guacamole) — stock Wi-Fi module receipt
+Captured 2026-12-09 on LineageOS 24.0-20261116-NIGHTLY (Android 17)
+
+Module path    : /vendor/lib/modules/qca_cld3_wlan.ko
+Module SHA-256 : f9235e49f7bb6a6c221b0cf5a23ceeeeea13a78bb4bf75334d5c7f916719e835
+Vermagic       : 4.14.357-openela-perf-g9f007fac27dc SMP preempt mod_unload modversions aarch64
+con_mode       : 0 (default profile; NAN iftype advertised by the driver => NAN compiled in)
+Kernel         : 4.14.357-openela-perf-g9f007fac27dc
+Kernel source  : LineageOS/android_kernel_oneplus_sm8150, lineage-24.0 branch, commit 9f007fac27dc
+
+Relevant kernel config (full config: kernel.config in this directory)
+  CONFIG_CFG80211=y
+  CONFIG_NL80211_TESTMODE=y
+  CONFIG_MAC80211 is not set
+
+Gate 1 (PASSED 2026-12-09): a full in-tree build at the exact vermagic commit
+with the pinned stock toolchain (AOSP clang-r596125 build 15071444, the exact
+build in the .comment above) reproduces the module structurally — vermagic
+exact, .modinfo identical, .comment byte-identical, 412/412 __versions CRCs,
+37/37 section sizes, identical symbol profile after the LOS packaging strip
+(llvm-strip --strip-debug; stock ships without STT_FILE symbols). Verify with:
+  scripts/build/compare_ko.py --receipt stock_ko_abi.json BUILT.ko
+(receipt in this directory). Bit-exact SHA-256 is not attainable across build
+machines (ThinLTO .llvm.<module-hash> symbol-name suffixes). On-device
+rmmod/insmod load test passed with working WiFi and a clean rollback. See
+docs/devices/guacamole.md and scripts/build/build_guacamole_gate1.sh.

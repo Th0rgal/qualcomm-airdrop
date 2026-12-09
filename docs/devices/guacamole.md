@@ -1,6 +1,6 @@
-# OnePlus 7 Pro (`guacamole`) — Device Research & Gate 0 Findings
+# OnePlus 7 Pro (`guacamole`) — Device Research & Gates 0–1 Findings
 
-Status: **Gate 0 complete — patched-module port (Gates 1–2) in progress.**
+Status: **Gates 0–1 complete (stock-identical module build verified on-device) — Gate 2 AWDL patch port in progress.**
 
 | | |
 |---|---|
@@ -11,7 +11,7 @@ Status: **Gate 0 complete — patched-module port (Gates 1–2) in progress.**
 | Kernel | `4.14.357-openela-perf-g9f007fac27dc` |
 | Kernel source | LineageOS `android_kernel_oneplus_sm8150`, lineage-24.0 branch — sources at the exact vermagic commit (`9f007fac27dc`) fetchable and verified |
 | Stock module | `/vendor/lib/modules/qca_cld3_wlan.ko`, vermagic `4.14.357-openela-perf-g9f007fac27dc SMP preempt mod_unload modversions aarch64`, `con_mode=0` (default profile) |
-| Module SHA-256 | `f9235e49f7bb6a6c221b0cf5a23ceeeeea13a78bb4bf75334d5c7f916719e835` (Gate 1 build-parity target) |
+| Module SHA-256 | stock: `f9235e49f7bb6a6c221b0cf5a23ceeeeea13a78bb4bf75334d5c7f916719e835` — Gate 1 rebuild is structurally identical (see below; bit-exact SHA-256 is unattainable across build machines, explained there) |
 
 ## Why this port is interesting
 
@@ -47,9 +47,57 @@ Root cause verified in the exact running-kernel source (`net/wireless/mlme.c` @ 
 
 Stock nl80211 can neither send nor receive AWDL traffic on this platform — **both directions require the patched module** (NDI vdev + monitor netdev + WMI bridge), the same architecture as Razr/dada. All required WMI primitives are present in the 4.14 tree, and the kernel-side parity requirements (`CONFIG_NL80211_TESTMODE`) are met.
 
+## Gate 1 — stock-identical `qca_cld3_wlan.ko`: PASSED (on-device, 2026-12-09)
+
+Build: `scripts/build/build_guacamole_gate1.sh` · verification: `scripts/build/compare_ko.py` (generic built-vs-stock comparator with receipt mode) · receipt: `stock-artifacts/guacamole/stock_ko_abi.json`
+
+Every input is pinned to what the stock module itself records:
+
+| Input | Value |
+|---|---|
+| Kernel source | LineageOS `android_kernel_oneplus_sm8150` @ `9f007fac27dce21d29d8230753b71d5634b8a00e` — the exact vermagic commit (fetch by full 40-char SHA; GitHub rejects the 12-char abbreviation) |
+| Toolchain | AOSP `clang-r596125` **build 15071444** (prebuilts @ `android-17.0.0_r1`, llvm-project `de03d430485c…`) — the exact build recorded in the stock module's `.comment` |
+| Config | the `/proc/config.gz` snapshot (`stock-artifacts/guacamole/kernel.config`) — reproduces **byte-identically** through `olddefconfig` |
+| Make | LOS flags: `ARCH=arm64 LLVM=1 LLVM_IAS=1 LD=ld.lld CLANG_TRIPLE=aarch64-linux-gnu- TARGET_BOARD_PLATFORM=msmnile`; full in-tree `vmlinux modules` |
+| Vermagic | `include/config/kernel.release` = `4.14.357-openela-perf-g9f007fac27dc` — exact. A `.scmversion` file containing `-g9f007fac27dc` short-circuits `setlocalversion`, so no git history is needed for the suffix |
+
+Two platform requirements discovered along the way:
+
+- **The build tree must be case-sensitive.** The 4.14 tree contains 12 case-colliding file pairs (`xt_DSCP.c` vs `xt_dscp.c`, …) whose objects are built into vmlinux; on macOS the kernel tree and the `O=` directory must live on a case-sensitive volume (the build script probes for this and aborts otherwise).
+- **A full in-tree build is required, not an out-of-tree module build.** The module is built with `modversions` and its 412 imported-symbol CRCs come from `Module.symvers`, which only a `vmlinux` build generates. genksyms recomputes identical CRCs from identical source, so reconstructing `Module.symvers` from the stock `__versions` section is unnecessary when building at the exact commit.
+
+### Parity results (rebuilt vs stock)
+
+| Check | Result |
+|---|---|
+| `kernel.release` / vermagic | exact match |
+| `.modinfo` (14 entries: name, vermagic, depends, …) | identical |
+| `.comment` (compiler identity) | byte-identical |
+| `__versions` (modversions CRC map) | **412/412 symbols, 0 CRC mismatches** |
+| ELF sections | **37/37, all size-identical** |
+| Symbol table | **identical profile** — 26,096 entries, per-bind/type counts equal |
+| SHA-256 | differs — by design, see below |
+
+- **The LOS packaging strip is `llvm-strip --strip-debug`.** The raw build carries 532 `STT_FILE` symbols that the stock module doesn't have; `--strip-debug` removes exactly those and reproduces the stock `.symtab`/`.strtab`/`.shstrtab` sizes. `--strip-unneeded` over-strips (drops LOCAL FUNC/OBJECT) and is wrong.
+- **Bit-exactness across build machines is unattainable — and irrelevant.** The only name-level delta left is a perfect 1:1 rename set: 453 symbols whose ThinLTO-promoted names carry a `.llvm.<module-hash>` suffix (195 `.str.N.llvm.*` string constants + 258 others). That hash derives from module identity on the LOS build farm, so it necessarily differs per machine — same code, same section sizes, same symbol counts, no functional effect. This is why the pass criterion is structural parity (`compare_ko.py`), not SHA-256 equality.
+
+Raw build: `b7cbb106…` (11,602,792 bytes). After the packaging strip: `c9e3948a…` — the artifact that was load-tested.
+
+### On-device load test (root; `/data/local/tmp` only, no `/vendor` writes)
+
+```sh
+svc wifi disable
+rmmod wlan                             # clean unload (IPA/green_ap/serialization deinit in dmesg)
+insmod /data/local/tmp/wlan-gate1.ko   # accepted: vermagic + all 412 CRC checks pass,
+                                       # driver initializes (wlan_hdd_state, major 472)
+svc wifi enable                        # re-associates, DHCP lease, traffic flows
+```
+
+Rollback (`rmmod wlan && insmod /vendor/lib/modules/qca_cld3_wlan.ko`) is clean and WiFi comes back on the stock module. The rebuilt module drives the WCN3998 as a daily driver — Gate 1's criterion (loads from `/data/local/tmp` with the driver fully functional) is met with margin.
+
 ## Plan
 
 - [x] Gate 0 — stock feasibility probes (this document, `scripts/probe_guacamole_*.py`)
-- [ ] Gate 1 — stock-identical `qca_cld3_wlan.ko` build from `9f007fac27dc` (target SHA-256 above). Module is built with `modversions`, so the exported-symbol CRCs must match; plan is to reuse the upstream `extract_*_stock.py` approach (reconstruct `Module.symvers` from the stock module's `__versions` section, falling back to sourcing one from the LineageOS build).
+- [x] Gate 1 — stock-identical `qca_cld3_wlan.ko` built at `9f007fac27dc` and verified on-device (above; `scripts/build/build_guacamole_gate1.sh`, receipt `stock-artifacts/guacamole/stock_ko_abi.json`)
 - [ ] Gate 2 — port patch set `0001` + `0002` to the 4.14 qcacld-3.0 tree
 - [ ] Gate 3 — end-to-end `owly` on `awdlmon0` against iPhone/iPad

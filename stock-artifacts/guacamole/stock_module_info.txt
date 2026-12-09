@@ -1,0 +1,19 @@
+OnePlus 7 Pro (GM1911, guacamole) — stock Wi-Fi module receipt
+Captured 2026-12-09 on LineageOS 24.0-20261116-NIGHTLY (Android 17)
+
+Module path    : /vendor/lib/modules/qca_cld3_wlan.ko
+Module SHA-256 : f9235e49f7bb6a6c221b0cf5a23ceeeeea13a78bb4bf75334d5c7f916719e835
+Vermagic       : 4.14.357-openela-perf-g9f007fac27dc SMP preempt mod_unload modversions aarch64
+con_mode       : 0 (default profile; NAN iftype advertised by the driver => NAN compiled in)
+Kernel         : 4.14.357-openela-perf-g9f007fac27dc
+Kernel source  : LineageOS/android_kernel_oneplus_sm8150, lineage-24.0 branch, commit 9f007fac27dc
+
+Relevant kernel config (full config: kernel.config in this directory)
+  CONFIG_CFG80211=y
+  CONFIG_NL80211_TESTMODE=y
+  CONFIG_MAC80211 is not set
+
+Gate 1 build-parity target: a rebuilt stock qca_cld3_wlan.ko must reproduce the
+SHA-256 above. The module is built with modversions, so exported-symbol CRCs
+must match; source them from the stock module's __versions section (see
+scripts/build/extract_dada_stock.py approach) or from a LineageOS build.

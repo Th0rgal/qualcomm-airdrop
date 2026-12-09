@@ -15,6 +15,7 @@
 | Device | SoC / Wi-Fi Chip | OS / Kernel | Status | Notes |
 |---|---|---|---|---|
 | **Motorola Razr 60 Ultra** (`leap_geuw`) | SM8750 / WCN7851 (`peach_v2`) | Android 15 (`6.6.46`) | ✅ Working | [Prebuilt v1.0.0 release](../../releases) |
+| **OnePlus 7 Pro** (`guacamole`) | SM8150 / WCN3998 (`genoa`) | LineageOS 24 / Android 17 (`4.14.357`) | 🧪 In progress | [Gate 0 findings](docs/devices/guacamole.md) — first 4.14-kernel port |
 | *Your Qualcomm phone* | *WCN6855 / WCN7850 / WCN7851 (`qcacld-3.0`)* | *Android 13–16* | 🧪 Untested | **Run Gate 0 below & PR your device!** |
 
 ### 2-Minute Gate 0 Quickstart (Firmware Feasibility Check)

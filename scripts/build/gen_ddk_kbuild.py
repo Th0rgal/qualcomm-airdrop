@@ -44,6 +44,7 @@ def resolve_kconfig(
     qcacld_dir: Path,
     defconfig_path: Path,
     overrides: dict[str, str],
+    kernelversion: str = "6.6.46",
 ) -> tuple[dict[str, str], set[str]]:
     kconfig_text = (qcacld_dir / "Kconfig").read_text()
     module_syms = {
@@ -96,7 +97,7 @@ def resolve_kconfig(
             {
                 "SRCARCH": "arm64",
                 "ARCH": "arm64",
-                "KERNELVERSION": "6.6.46",
+                "KERNELVERSION": kernelversion,
                 "srctree": str(kernel_src),
                 "KCONFIG_CONFIG": str(merged_cfg),
             }
@@ -169,6 +170,7 @@ def main():
     ap.add_argument("--extra-cflag", action="append", default=[])
     ap.add_argument("--extra-src", action="append", default=[])
     ap.add_argument("--config-override", action="append", default=[], help="KEY=VAL")
+    ap.add_argument("--kernelversion", default="6.6.46")
     args = ap.parse_args()
 
     qcacld = args.qcacld_dir.resolve()
@@ -199,6 +201,7 @@ def main():
         qcacld,
         defconfig,
         overrides,
+        kernelversion=args.kernelversion,
     )
 
     # Also enforce overrides directly in case Kconfig didn't declare a symbol

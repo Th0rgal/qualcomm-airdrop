@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "checks": {
+    "vermagic_match": true,
+    "vermagic_flags_match": true,
+    "name_match": true,
+    "this_module_size_match": true,
+    "this_module_name_offset_match": true,
+    "zero_unknown_symbols": true,
+    "zero_symvers_crc_mismatches": true,
+    "zero_stock_crc_mismatches": true,
+    "zero_cfi_external_symbols": true,
+    "cfg80211_ops_size_match": true,
+    "wlan_drv_ops_sizes_match": true,
+    "pld_pcie_ops_size_match": true,
+    "zero_missing_stock_symbols": true
+  },
+  "built": {
+    "file": "/root/dada-airdrop-build/work/out/qca_cld3_peach_v2-awdl.ko",
+    "file_size": 19708560,
+    "sha256": "dbbe52016d4e51bb8c237cc149a76612a6245255223b8228e4d8ef8b9aeab594",
+    "comment": "Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0 (https://android.googlesource.com/toolchain/llvm-project 477610d4d0d988e69dbc3fae4fe86bff3f07f2b5)",
+    "vermagic": "6.6.118-android15-8-gc44b714366cc-abogki519650608-4k SMP preempt mod_unload modversions aarch64",
+    "name": "qca_cld3_peach_v2",
+    "depends": "cfg80211,cnss_prealloc,qcom_iommu_util,ipam,sched_walt,qcom_va_minidump,cnss_nl,cnss_utils,cnss2,rproc_qcom_common,qmi_helpers",
+    "this_module_size": 1536,
+    "this_module_name_offset": 24,
+    "symbol_sizes": {
+      "wlan_hdd_cfg80211_ops": [
+        1032
+      ],
+      "wlan_drv_ops": [
+        144,
+        704
+      ],
+      "pld_pcie_ops": [
+        168
+      ]
+    },
+    "versions_count": 581,
+    "undefined_count": 580,
+    "cfi_undefined": [],
+    "signature_trailer_present": false
+  },
+  "expected": {
+    "vermagic": "6.6.118-android15-8-gc44b714366cc-abogki519650608-4k SMP preempt mod_unload modversions aarch64",
+    "stock_vermagic": "6.6.57-android15-8-4k SMP preempt mod_unload modversions aarch64",
+    "this_module_size": 1536,
+    "this_module_name_offset": 24,
+    "symbol_sizes": {
+      "wlan_hdd_cfg80211_ops": [
+        1032
+      ],
+      "wlan_drv_ops": [
+        144,
+        704
+      ],
+      "pld_pcie_ops": [
+        168
+      ]
+    },
+    "stock_versions_count": 584
+  },
+  "unknown_symbols": [],
+  "symvers_crc_mismatches": {},
+  "stock_crc_mismatches": {},
+  "extra_symbols_vs_stock_in_symvers": [
+    "kstrtobool"
+  ],
+  "missing_symbols_vs_stock": []
+}

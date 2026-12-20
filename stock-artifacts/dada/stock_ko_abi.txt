@@ -1,0 +1,27 @@
+# Stock Xiaomi 15 (dada OS3.0.307.0.WOCCNXM) qca_cld3_peach_v2.ko ABI Reference
+file_size=20435576
+sha256=592a1169bbfd6103b40e0887a5786748b386b46ac03f929bd861cf3eab73f325
+
+[.comment]
+Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0 (https://android.googlesource.com/toolchain/llvm-project 477610d4d0d988e69dbc3fae4fe86bff3f07f2b5)
+
+[.modinfo]
+parmtype=prealloc_disabled:bool
+parmtype=qdf_log_dump_at_kernel_enable:bool
+parmtype=qdf_log_flush_timer_period:uint
+license=Dual BSD/GPL
+author=Qualcomm Atheros, Inc.
+description=WLAN HOST DEVICE DRIVER
+parmtype=enable_dfs_chan_scan:int
+parmtype=enable_11d:int
+parmtype=country_code:charp
+built_with=DDK
+vermagic=6.6.57-android15-8-4k SMP preempt mod_unload modversions aarch64
+name=qca_cld3_peach_v2
+depends=cfg80211,cnss_prealloc,qcom_iommu_util,ipam,sched-walt,qcom_va_minidump,cnss_nl,hwid,cnss_utils,cnss2,rproc_qcom_common,qmi_helpers
+
+[.gnu.linkonce.this_module] size=1536
+name_offset=24
+
+[symbol_sizes]
+{"wlan_hdd_cfg80211_ops": [1032], "wlan_drv_ops": [144, 704], "pld_pcie_ops": [168]}

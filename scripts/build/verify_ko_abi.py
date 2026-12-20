@@ -127,6 +127,8 @@ def main() -> int:
     ap.add_argument("ko", type=Path)
     ap.add_argument("--stock-json", type=Path, required=True)
     ap.add_argument("--symvers", type=Path, required=True)
+    ap.add_argument("--expected-vermagic", default="")
+    ap.add_argument("--ignore-missing-stock", default="", help="Comma-separated OEM-only stock symbols to ignore")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
 
@@ -138,6 +140,16 @@ def main() -> int:
     for e in stock["modinfo"]:
         if e.startswith("vermagic="):
             stock_vermagic = e.split("=", 1)[1]
+    expected_vermagic = args.expected_vermagic or stock_vermagic
+    stock_suffix = stock_vermagic.split(" ", 1)[1] if " " in stock_vermagic else stock_vermagic
+    built_suffix = built["vermagic"].split(" ", 1)[1] if " " in built["vermagic"] else built["vermagic"]
+
+    exp_tm_size = stock.get("this_module_size", 1536)
+    exp_tm_off = stock.get("this_module_name_offset", 24)
+    stock_sym_sizes = stock.get("symbol_sizes", {})
+    exp_cfg_ops = stock_sym_sizes.get("wlan_hdd_cfg80211_ops", [1032])
+    exp_drv_ops = stock_sym_sizes.get("wlan_drv_ops", [144, 704])
+    exp_pld_ops = stock_sym_sizes.get("pld_pcie_ops", [168])
 
     unknown_syms = sorted(k for k in built["versions"] if k not in symvers)
     crc_mismatches = {
@@ -152,22 +164,24 @@ def main() -> int:
         if k in stock_versions and built["versions"][k] != stock_versions[k]
     }
     extra_vs_stock = sorted(set(built["versions"]) - set(stock_versions))
-    missing_vs_stock = sorted(set(stock_versions) - set(built["versions"]))
+    ignored_missing = {s.strip() for s in args.ignore_missing_stock.split(",") if s.strip()}
+    missing_vs_stock = sorted((set(stock_versions) - set(built["versions"])) - ignored_missing)
 
     # Expected wlan_drv_ops sizes: global struct pld_driver_ops (144) + static struct net_device_ops (704),
     # plus optional static wlan_mon_drv_ops / AWDL ops if identically named (only wlan_drv_ops has two).
     checks = {
-        "vermagic_match": built["vermagic"] == stock_vermagic,
+        "vermagic_match": built["vermagic"] == expected_vermagic,
+        "vermagic_flags_match": built_suffix == stock_suffix,
         "name_match": built["name"] == "qca_cld3_peach_v2",
-        "this_module_size_match": built["this_module_size"] == 1536,
-        "this_module_name_offset_match": built["this_module_name_offset"] == 24,
+        "this_module_size_match": built["this_module_size"] == exp_tm_size,
+        "this_module_name_offset_match": built["this_module_name_offset"] == exp_tm_off,
         "zero_unknown_symbols": len(unknown_syms) == 0,
         "zero_symvers_crc_mismatches": len(crc_mismatches) == 0,
         "zero_stock_crc_mismatches": len(stock_crc_mismatches) == 0,
         "zero_cfi_external_symbols": len(built["cfi_undefined"]) == 0,
-        "cfg80211_ops_size_1032": built["symbol_sizes"].get("wlan_hdd_cfg80211_ops") == [1032],
-        "wlan_drv_ops_sizes_144_704": built["symbol_sizes"].get("wlan_drv_ops") == [144, 704],
-        "pld_pcie_ops_size_168": built["symbol_sizes"].get("pld_pcie_ops") == [168],
+        "cfg80211_ops_size_match": built["symbol_sizes"].get("wlan_hdd_cfg80211_ops") == exp_cfg_ops,
+        "wlan_drv_ops_sizes_match": built["symbol_sizes"].get("wlan_drv_ops") == exp_drv_ops,
+        "pld_pcie_ops_size_match": built["symbol_sizes"].get("pld_pcie_ops") == exp_pld_ops,
         "zero_missing_stock_symbols": len(missing_vs_stock) == 0,
     }
     passed = all(checks.values())
@@ -177,9 +191,15 @@ def main() -> int:
         "checks": checks,
         "built": {k: v for k, v in built.items() if k != "versions"},
         "expected": {
-            "vermagic": stock_vermagic,
-            "this_module_size": 1536,
-            "this_module_name_offset": 24,
+            "vermagic": expected_vermagic,
+            "stock_vermagic": stock_vermagic,
+            "this_module_size": exp_tm_size,
+            "this_module_name_offset": exp_tm_off,
+            "symbol_sizes": {
+                "wlan_hdd_cfg80211_ops": exp_cfg_ops,
+                "wlan_drv_ops": exp_drv_ops,
+                "pld_pcie_ops": exp_pld_ops,
+            },
             "stock_versions_count": len(stock_versions),
         },
         "unknown_symbols": unknown_syms,
